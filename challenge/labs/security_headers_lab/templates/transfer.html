@@ -39,6 +39,7 @@
         {% endif %}
 
         <form method="POST" class="transfer-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-group">
                 <label for="recipient">Recipient Name/Account:</label>
                 <input type="text" id="recipient" name="recipient" 

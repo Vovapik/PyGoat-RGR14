@@ -15,6 +15,9 @@ app.config.update(SECRET_KEY=secrets.token_bytes(32), SESSION_COOKIE_HTTPONLY=Tr
 @app.before_request
 def protect_forms():
     if request.method == "POST":
+        origin = request.headers.get("Origin")
+        if origin is not None and origin.rstrip("/") != request.host_url.rstrip("/"):
+            abort(403)
         if not valid_token(session.get("csrf"), request.form.get("csrf_token")):
             abort(403)
 

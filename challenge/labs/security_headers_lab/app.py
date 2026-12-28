@@ -1,5 +1,6 @@
 from flask import (
     Flask,
+    abort,
     render_template,
     request,
     session,
@@ -8,11 +9,48 @@ from flask import (
     jsonify,
     make_response,
 )
+import hmac
+import os
+import secrets
 import uuid
 from datetime import datetime
 
 app = Flask(__name__)
-app.secret_key = "security_headers_secret_key_2024"
+app.config.update(
+    SECRET_KEY=secrets.token_bytes(32),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_NAME="rgr14_bank",
+)
+
+
+def _valid_csrf_token(expected, supplied):
+    return (
+        isinstance(expected, str)
+        and bool(expected)
+        and isinstance(supplied, str)
+        and supplied.isascii()
+        and hmac.compare_digest(expected, supplied)
+    )
+
+
+@app.context_processor
+def inject_csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return {"csrf_token": session["csrf_token"]}
+
+
+@app.before_request
+def protect_csrf():
+    if request.method == "POST":
+        origin = request.headers.get("Origin")
+        if origin is not None and origin.rstrip("/") != request.host_url.rstrip("/"):
+            abort(403)
+        if not _valid_csrf_token(
+            session.get("csrf_token"), request.form.get("csrf_token")
+        ):
+            abort(403)
 
 USERS = {
     "john_doe": {
@@ -229,5 +267,7 @@ def demo_iframe():
 def health_check():
     return "OK", 200
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5011, debug=True)
+if __name__ == "__main__":
+    host = os.environ.get("FLASK_BIND_HOST", "127.0.0.1")
+    port = int(os.environ.get("FLASK_PORT", "5011"))
+    app.run(host=host, port=port, debug=False)
